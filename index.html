@@ -703,7 +703,9 @@ const gl = g => g<=30 ? g+" u" : (g>=500 && g%10===1) ? ((g-1)>=1000 ? (g-1)/100
 const asked = (p,g) => final(p,g)==null;
 const byId = id => P.find(p => p.id===id);
 const goalsOf = p => G.filter(g => g.ids.includes(p.id));
-const final = (p,g) => p.precios[g]==null ? null : p.oferta ? Math.round(p.precios[g]*(1-p.oferta/100)/50)*50 : p.precios[g];
+const pct = (p,g) => (p.ofertas&&p.ofertas[g]) || p.oferta || 0;
+const pctMax = p => Math.max(p.oferta||0,...Object.values(p.ofertas||{}));
+const final = (p,g) => p.precios[g]==null ? null : pct(p,g) ? Math.round(p.precios[g]*(1-pct(p,g)/100)/50)*50 : p.precios[g];
 const comboBase = c => c.items.reduce((a,[id,g,q]) => a + byId(id).precios[g]*q, 0);
 const comboPrice = c => c.precio!=null ? c.precio : Math.round(comboBase(c)*(1-c.dto/100)/50)*50;
 const comboDto = c => c.dto!=null ? c.dto : Math.max(0,Math.round(100*(1-comboPrice(c)/comboBase(c))));
@@ -717,12 +719,12 @@ root.setProperty("--logo", `url(${IMG.logo})`); root.setProperty("--mark", `url(
 const heart = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.5 7.8 3.4 4.8 6.6 4.8c1.9 0 3.5 1 5.4 3.1 1.9-2.1 3.5-3.1 5.4-3.1 3.2 0 5.1 3 3.9 6.3-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg>`;
 
 /* ---------- render ---------- */
-function priceHtml(p,g){ const f=final(p,g); if(f==null) return `<span style="font-size:.8rem;font-weight:600;line-height:1.15;color:var(--muted);display:block;max-width:92px">Precio a consultar</span>`; return p.oferta?`<b>${money(f)}</b><s>${money(p.precios[g])}</s>`:`<b>${money(f)}</b>`; }
+function priceHtml(p,g){ const f=final(p,g); if(f==null) return `<span style="font-size:.8rem;font-weight:600;line-height:1.15;color:var(--muted);display:block;max-width:92px">Precio a consultar</span>`; return pct(p,g)?`<b>${money(f)}</b><s>${money(p.precios[g])}</s>`:`<b>${money(f)}</b>`; }
 function cardHtml(p){
   const g=state.size[p.id], fav=state.favs.has(p.id);
   return `<article class="card" style="--a:${p.color};--on:${p.on}" data-id="${p.id}">
     <div class="media" data-act="open"><img src="${IMG[p.img[g]]}" alt="Etiqueta ${p.nombre} ${gl(g)}" loading="lazy">
-      ${p.oferta?`<span class="badge">-${p.oferta}%</span>`:""}
+      ${pct(p,g)?`<span class="badge">-${pct(p,g)}%</span>`:""}
       <button class="fav" data-act="fav" aria-pressed="${fav}" aria-label="${fav?"Quitar de favoritos":"Guardar en favoritos"}: ${p.nombre}">${heart}</button></div>
     <div class="cbody">
       <p class="kicker">${p.lema}</p>
@@ -753,7 +755,7 @@ function visible(){
   });
 }
 function renderAll(){
-  const off=P.filter(p=>p.oferta);
+  const off=P.filter(p=>pctMax(p));
   $("#rubs").innerHTML = `<button class="rub rub-u" data-act="rubro-go" data-r="mixes" aria-label="Universo Pulso"><em class="ru-rings" aria-hidden="true"></em><b aria-hidden="true">Universo</b><i class="ru-logo" aria-hidden="true"></i><span class="ru-go" aria-hidden="true">${ARR}</span></button>`;
   $("#cats").innerHTML = CATS.map(c=>`<button type="button" role="listitem" class="cat-card" data-act="rubro-go" data-r="${c.k}"><span class="cat-info"><span><b class="cat-title disp">${c.t}</b><span class="cat-sub">${c.s}</span></span><span class="cat-cta">Ver todo<span class="cat-arrow" aria-hidden="true">${ARR}</span></span></span><span class="cat-media"><img src="${c.img||IMG[c.k]}" alt="" loading="lazy"></span></button>`).join("");
   $("#catdots").innerHTML=CATS.map((_,i)=>'<i'+(i?'':' class="on"')+'></i>').join("");
@@ -773,9 +775,9 @@ function renderAll(){
   renderTable(); renderCart();
 }
 function renderTable(){
-  const pill=(p,g)=>`<button class="pill" data-act="${asked(p,g)?"ask-quick":"add-quick"}" data-id="${p.id}" data-g="${g}">${money(final(p,g))}${p.oferta?` <s>${money(p.precios[g])}</s>`:""}</button>`;
+  const pill=(p,g)=>`<button class="pill" data-act="${asked(p,g)?"ask-quick":"add-quick"}" data-id="${p.id}" data-g="${g}">${money(final(p,g))}${pct(p,g)?` <s>${money(p.precios[g])}</s>`:""}</button>`;
   $("#ptable").innerHTML = `<thead><tr><th>Producto</th><th>200 g</th><th>500 g</th><th>1 kg</th></tr></thead><tbody>${P.map(p=>`<tr style="--a:${p.color};--on:${p.on}">
-    <td><span class="dot"></span><b>${p.nombre}</b>${p.oferta?` <span class="eyebrow" style="color:var(--sale-text);display:inline">-${p.oferta}%</span>`:""}</td>
+    <td><span class="dot"></span><b>${p.nombre}</b>${pctMax(p)?` <span class="eyebrow" style="color:var(--sale-text);display:inline">-${pctMax(p)}%</span>`:""}</td>
     ${STD(p)?[200,500,1000].map(g=>!TAMS(p).includes(g)?`<td class="mini">—</td>`:`<td>${pill(p,g)}</td>`).join(""):`<td colspan="3"><div style="display:flex;flex-wrap:wrap;gap:6px">${TAMS(p).map(g=>`<span style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px"><small class="mini" style="line-height:1">${gl(g)}</small>${pill(p,g)}</span>`).join("")}</div></td>`}</tr>`).join("")}</tbody>`;
 }
 function cartLines(){
@@ -809,7 +811,7 @@ function openSheet(id){
   const pair=P.filter(x=>x.id!==id).sort((a,b)=>(goalsOf(b).filter(z=>goalsOf(p).includes(z)).length)-(goalsOf(a).filter(z=>goalsOf(p).includes(z)).length)).slice(0,2);
   sh.style.setProperty("--a",p.color); sh.style.setProperty("--on",p.on);
   sh.innerHTML=`<button class="x" data-act="close" aria-label="Cerrar">×</button>
-    <div class="sm"><div style="position:relative"><img src="${IMG[p.img[g]]}" alt="Etiqueta ${p.nombre} ${gl(g)}">${p.oferta?`<span class="badge" style="left:12px;top:12px">-${p.oferta}%</span>`:""}</div></div>
+    <div class="sm"><div style="position:relative"><img src="${IMG[p.img[g]]}" alt="Etiqueta ${p.nombre} ${gl(g)}">${pct(p,g)?`<span class="badge" style="left:12px;top:12px">-${pct(p,g)}%</span>`:""}</div></div>
     <div class="si">
       <div><p class="kicker" style="color:var(--a)">${p.lema}</p><h2 class="disp">${p.nombre}</h2></div>
       <div><p class="sh">Ideal para</p><div class="tags" style="margin-top:8px">${goalsOf(p).map(x=>`<span class="tag g">${x.t}</span>`).join("")}</div></div>
@@ -926,6 +928,11 @@ function buildCombos(rows){const out=[];rows.slice(1).forEach(r=>{const [id,nomb
 function setCombos(list){COMBOS.splice(0,COMBOS.length,...list);Object.keys(state.cart).forEach(k=>{if(k.startsWith("c:")&&!COMBOS.find(c=>c.id===k.slice(2)))delete state.cart[k]});renderAll()}
 (function(){const cached=store.get("pulso-combos",null);if(cached&&cached.length)setCombos(cached);
  fetch(COMBOS_URL,{cache:"no-store"}).then(r=>r.ok?r.text():Promise.reject()).then(t=>{const l=buildCombos(csvRows(t));store.set("pulso-combos",l);setCombos(l)}).catch(()=>{})})();
+const OFERTAS_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vQV2MbL-htteyZ7a4HvcKgc_smwVW6YU9fxYXKYyG7U89lpCZnKTlKhOZW0eSqS-ejt1Y1UB0e5X_9A/pub?gid=542664559&single=true&output=csv";
+function setOfertas(rows){P.forEach(p=>{delete p.ofertas});rows.forEach(([prd,dto])=>{const m=PRD_MAP[prd];if(!m)return;const p=byId(m[0]);if(!p||p.precios[m[1]]==null)return;(p.ofertas=p.ofertas||{})[m[1]]=dto});renderAll()}
+function parseOfertas(t){return csvRows(t).slice(1).map(r=>[(r[1]||"").trim(),parseFloat((r[2]||"").replace(",","."))||0,(r[3]||"").trim()]).filter(r=>r[0]&&r[1]>0&&r[1]<100&&r[2]==="1").map(r=>[r[0],r[1]])}
+(function(){const c=store.get("pulso-ofertas",null);setOfertas(c&&c.length?c:[["PRD10",10],["PRD13",10],["PRD14",10]]);
+ fetch(OFERTAS_URL,{cache:"no-store"}).then(r=>r.ok?r.text():Promise.reject()).then(t=>{const l=parseOfertas(t);store.set("pulso-ofertas",l);setOfertas(l)}).catch(()=>{})})();
 
 </script>
 <script>
